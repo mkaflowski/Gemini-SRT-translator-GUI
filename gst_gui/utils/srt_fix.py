@@ -151,7 +151,7 @@ COMMON_VERBS = {
 
 PUNCT_END = ".,!?…:;»”\"'"
 DASH_START = ("-", "–", "—")
-TAG_RE = re.compile(r"</?[a-zA-Z][^>]*>")
+TAG_RE = re.compile(r"</?[a-zA-Z][^>]*>|\{\\[^}]+\}")
 NUMBER_RE = re.compile(r"^[\d]+([.,:/-][\d]+)*[.,;:!?]?$")
 
 
@@ -375,7 +375,7 @@ def fix_cue_lines(lines: Sequence[str], max_len: int = MAX_LEN) -> tuple[list[st
 
 
 # myślnik dialogowy na początku linii (po ewentualnych tagach), ale nie minus przed liczbą
-_LEADING_DASH_RE = re.compile(r"^((?:\s*<[^>]+>)*)\s*[-–—](?!\d)\s*")
+_LEADING_DASH_RE = re.compile(r"^((?:\s*(?:<[^>]+>|\{\\[^}]+\}))*)\s*[-–—](?!\d)\s*")
 
 
 def _starts_with_dash(line: str) -> bool:
@@ -387,7 +387,7 @@ _SLASH_BREAK_RE = re.compile(r"\s+/\s+|\s+/(?=[-–—])")
 _SLASH_EDGE_RE = re.compile(r"^\s*/\s+|\s+/\s*$")
 
 
-_EM_DASH_START_RE = re.compile(r"^((?:\s*<[^>]+>)*)\s*[—–]\s*")
+_EM_DASH_START_RE = re.compile(r"^((?:\s*(?:<[^>]+>|\{\\[^}]+\}))*)\s*[—–]\s*")
 
 
 def replace_em_dashes(lines: Sequence[str]) -> list[str]:
@@ -396,7 +396,7 @@ def replace_em_dashes(lines: Sequence[str]) -> list[str]:
             for line in lines]
 
 
-_OPEN_QUOTE_RE = re.compile(r'(^|[\s(\[>/-])"(?=\S)')
+_OPEN_QUOTE_RE = re.compile(r'(^|[\s(\[>}/-])"(?=\S)')
 _QUESTION_DOTS_RE = re.compile(r"([?!])(?:\.{3}|…)")
 
 
@@ -487,7 +487,7 @@ def fix_lone_dash(lines: Sequence[str]) -> tuple[list[str], str | None]:
         # „Nie? / - Nie.” — druga linia to kwestia drugiej osoby; po polsku obie
         # kwestie dialogu zaczynają się od myślnika (styl closed captions z USA
         # oznacza myślnikiem tylko zmianę mówiącego)
-        m = re.match(r"^((?:\s*<[^>]+>)*)\s*", lines[0])
+        m = re.match(r"^((?:\s*(?:<[^>]+>|\{\\[^}]+\}))*)\s*", lines[0])
         return [f"{m.group(1)}- {lines[0][m.end():]}", lines[1]], None
     if len(lines) >= 2 and len(dashed) == 1:
         return lines, f"tylko jedna linia z myślnikiem dialogowym: {' / '.join(TAG_RE.sub('', l) for l in lines)[:80]}"

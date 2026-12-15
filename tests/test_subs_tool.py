@@ -259,6 +259,12 @@ def test_fix_dialogue_dash_two_lines():
     # dash only on line 2: two speakers, line 1 gets its dash too
     assert fix_lone_dash(["Nie?", "- Nie."]) == (["- Nie?", "- Nie."], None)
     assert fix_lone_dash(["<i>Nie?</i>", "- Nie."]) == (["<i>- Nie?</i>", "- Nie."], None)
+    # ASS positioning tags like {\an8}: keep tag first and don't double the dash
+    assert fix_lone_dash([r"{\an8}- Będziemy mieli...", "- Tak."]) == \
+        ([r"{\an8}- Będziemy mieli...", "- Tak."], None)
+    assert fix_lone_dash([r"{\an8}Będziemy mieli...", "- Tak."]) == \
+        ([r"{\an8}- Będziemy mieli...", "- Tak."], None)
+    assert fix_lone_dash([r"{\an8}- Whoa."]) == ([r"{\an8}Whoa."], None)
     # finished sentence + capital letter: can't tell, reported only
     lines, problem = fix_lone_dash(["- Smakuje mi.", "Trochę słone."])
     assert lines == ["- Smakuje mi.", "Trochę słone."] and problem
