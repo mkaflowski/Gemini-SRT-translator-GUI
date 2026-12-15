@@ -7,6 +7,7 @@
 
 - **Title:** <original title> (<year>), <film | series, season N>
 - **Source:** <TMDB / IMDb / Wikipedia link>
+- **Screenplay / synopsis:** <URL and local path in `.translate_work/` if saved, or "none found">
 - **Confirmed by the user:** <yes | full auto, not asked>
 - **Plot:** <2–4 sentences>
 - **Setting and era:** <where, when>

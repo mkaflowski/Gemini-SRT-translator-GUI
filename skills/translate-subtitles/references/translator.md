@@ -20,7 +20,7 @@ Batches are translated **in order, one at a time**: each builds on the previous 
 A UTF-8 list of `{"index", "src", "text"}`, one item per `translate` item, same `index`, same order. **`src`** is the first 3 words of that item's source text, copied as they are (skip `{xx: ...}` lines; a shorter cue: all of it). Write `index` and `src` first, looking at the source, then the translation:
 
 ```json
-{"index": "280", "src": "John: Wow.", "text": "Wow."}
+{"index": "280", "src": "John: Wow.", "text": "O rany."}
 ```
 
 > [!CRITICAL]
@@ -42,9 +42,12 @@ python "$S/subs_tool.py" check --out-dir "$W" --batch 3
 
 Fix and rerun until clean. Then **update the glossary** with what this batch settled (see its sections: new characters and their gender, `ty`/`pan` pairs, terms, recurring lines, decisions) and report progress ("batch 3/7 done"). If your context is getting full, say so: a new session resumes from `status`.
 
-## Unclear lines: look at the video
+## Unclear lines: screenplay, synopsis, or video
 
-When the text can't tell you the speaker's or listener's gender ("You're tired" → "zmęczony"/"zmęczona"), who talks to whom and how formally, whether "you" is one person or several, or what an on-screen text says:
+When the text can't tell you the speaker's or listener's gender ("You're tired" → "zmęczony"/"zmęczona"), who talks to whom and how formally, whether "you" is one person or several, or what a line refers to:
+
+1. **Check the screenplay / synopsis first** if one was saved in `<folder>/.translate_work/` (see `glossary.md` → `Screenplay / synopsis`): it gives exact speaker names, stage directions and scene context without extra image cost.
+2. **Look at the video** if still unsure (or for on-screen text):
 
 ```
 python "$S/subs_tool.py" frames "<source.srt>" "<video>" --index 214,388 --out-dir "$W/frames"
@@ -75,7 +78,7 @@ A subtitle gives **the meaning, intent and tone** of a line, not every word: the
 **Register follows who speaks**, not only the film: a news anchor, a quoted newspaper article or a court ruling uses neutral written Polish (*"zacznie odbywać karę"*, *"został oskarżony"*, *"patologiczna kłamczyni"*); casual words (*"odsiadka"*, *"ma zarzuty"*, *"kłamczucha"*) only in casual speech. The glossary's "Registers by source" line says which voice gets which register.
 
 **Natural Polish, not a calque.**
-- Polish idioms: *"It's raining cats and dogs"* → *"Leje jak z cebra"*, *"I'm on it"* → *"Już się robi"*.
+- Polish idioms and interjections: *"It's raining cats and dogs"* → *"Leje jak z cebra"*, *"I'm on it"* → *"Już się robi"*. Avoid anglicisms like bare *"Wow."* (especially in period or adult dialogue) — use natural Polish by tone: *"O rany."*, *"No proszę."*, *"Nieźle."*, *"Niesamowite."*, *"O kurczę."*.
 - Wordplay that can't be kept: a Polish joke with the same function across all cues of the exchange (e.g. *"but"* / *"butt"* + *"No God but God"* → *"tylko"* / *"tyłki"* + *"Nie ma boga, tylko Bóg"*). Unknown cultural references: a general equivalent (*"a real Benedict Arnold"* → *"zdrajca"*).
 - Units: metric when the exact number doesn't matter (*"a mile away"* → *"kawał drogi stąd"*); keep numbers that matter for the plot or joke. Money keeps its currency, written the Polish way after the number: *"60 mld dolarów"*, *"pół miliarda dolarów"*, *"200 euro"*, never *"$60 mld"* or *"60 mld $"*.
 - **Titles of films, series, books, songs and shows:** a Polish title only when the glossary ("Titles and real-world references") or a check you made says it is the official Polish title; otherwise keep the original title. Never make up a Polish title or reuse the title of a related work; a known Polish title is used throughout (*"The Dropout"* → *"Zepsuta krew"*, the series' Polish title). Inner titles inside a quotation go in `»...«`. Add each title you settle to the glossary.

@@ -13,7 +13,7 @@ Each item has:
 - `cps` (only when over 17 characters per second),
 - `repeated_at` (only when the same source line recurs elsewhere in the film, with the translation used there).
 
-For a visual doubt left after that, look at the video: `python "$S/subs_tool.py" frames "<output.srt>" "<video>" --index 214 --out-dir "$W/frames"`.
+For a doubt about who speaks, gender, formality or scene intent left after that, check the saved **screenplay / synopsis** in `<folder>/.translate_work/` (if listed in `glossary.md`) first, or look at the video: `python "$S/subs_tool.py" frames "<output.srt>" "<video>" --index 214 --out-dir "$W/frames"`.
 
 ## What is a defect
 
@@ -43,7 +43,7 @@ Condensing and dropping filler are **not** defects; dropping information the sto
 - titles of films, series and books: the original title unless the glossary has a checked Polish one; a made-up or borrowed Polish title is a `translation` defect,
 - amounts written the Polish way (*"60 mld dolarów"*, not *"60 mld $"*); technical terms rendered by meaning (*"patient testing"* → *"badania krwi pacjentów"*, not *"badania na pacjentach"*).
 
-**Polish naturalness**, typical calques: *"Przysięgam"* for a casual *"I swear"* (→ *"Serio"*, *"Mówię ci"*), *"Ta, ta, ta"* (→ *"Tak, tak"*), stiff words in casual speech (*"wadzi"*), *"Start o 11:00"* (→ *"Zaczynamy o 11:00"*), a swear word without commas (→ *"Kurwa, ideał."*), an object English left implied (*"Rzucam to"* → *"Rzucam studia"*), food names word for word (*"basy pasiaste"* → *"bassy"*), and bare 1–2 word follow-up questions (*"I need a photo." - "Of what?"* → *"Zdjęcie czego?"*, not *"Czego?"*; *"Like what?"* → *"Na przykład?"*; *"For what?"* → *"Po co?"*).
+**Polish naturalness**, typical calques: *"Przysięgam"* for a casual *"I swear"* (→ *"Serio"*, *"Mówię ci"*), *"Ta, ta, ta"* (→ *"Tak, tak"*), raw anglicisms like *"Wow."* / *"O, wow."* (→ *"O rany."*, *"No proszę."*, *"Nieźle."*, *"Niesamowite."*), bare *"O."* from English *"Oh."* (either delete the cue / drop the `- O.` line when the viewer hears it and it adds nothing, or use *"Aha."* / *"O!"* when realization/surprise matters), stiff words in casual speech (*"wadzi"*), *"Start o 11:00"* (→ *"Zaczynamy o 11:00"*), a swear word without commas (→ *"Kurwa, ideał."*), an object English left implied (*"Rzucam to"* → *"Rzucam studia"*), food names word for word (*"basy pasiaste"* → *"bassy"*), and bare 1–2 word follow-up questions (*"I need a photo." - "Of what?"* → *"Zdjęcie czego?"*, not *"Czego?"*; *"Like what?"* → *"Na przykład?"*; *"For what?"* → *"Po co?"*).
 
 ## Output
 
