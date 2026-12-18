@@ -42,18 +42,25 @@ python "$S/subs_tool.py" check --out-dir "$W" --batch 3
 
 Fix and rerun until clean. Then **update the glossary** with what this batch settled (see its sections: new characters and their gender, `ty`/`pan` pairs, terms, recurring lines, decisions) and report progress ("batch 3/7 done"). If your context is getting full, say so: a new session resumes from `status`.
 
-## Unclear lines: screenplay, synopsis, or video
+## Unclear lines: screenplay, synopsis, audio, or video
 
-When the text can't tell you the speaker's or listener's gender ("You're tired" → "zmęczony"/"zmęczona"), who talks to whom and how formally, whether "you" is one person or several, or what a line refers to:
+When the text can't tell you the speaker's or listener's gender ("I was tired" → "zmęczony"/"zmęczona", "You're tired" → "zmęczony"/"zmęczona"), who talks to whom and how formally, whether "you" is one person or several, whether a line is one speaker or two, or what a line refers to — **do not guess** (especially on a scene change, phone/video call, off-screen voice, or a character's first line):
 
-1. **Check the screenplay / synopsis first** if one was saved in `<folder>/.translate_work/` (see `glossary.md` → `Screenplay / synopsis`): it gives exact speaker names, stage directions and scene context without extra image cost.
-2. **Look at the video** if still unsure (or for on-screen text):
+1. **Check the screenplay / synopsis first** if one was saved in `<folder>/.translate_work/` (see `glossary.md` → `Screenplay / synopsis`): it gives exact speaker names, stage directions and scene context without extra media cost.
+2. **Listen to the audio clip** when you need the **speaker's gender**, off-screen/phone voices, tone, or whether two different people speak:
+
+```
+python "$S/subs_tool.py" audio "<source.srt>" "<video>" --index 214,388 --out-dir "$W/audio"
+```
+
+One short mono MP3 per subtitle (from `start - 2s` to `end + 2s`, configurable with `--pad 3.0` and `--track 0`). Open it with `read_file` to hear the voice directly. Audio is faster and more reliable than a still frame whenever two people share the shot or the speaker is off-screen.
+3. **Look at the video** when you need the **listener's gender** (who is being addressed), who is in the room, or on-screen text:
 
 ```
 python "$S/subs_tool.py" frames "<source.srt>" "<video>" --index 214,388 --out-dir "$W/frames"
 ```
 
-One image per subtitle: a 3×2 grid at **-5s, 0, +5s / +10s, +20s, +60s**, each labelled top-left, with the subtitle shown at that moment drawn at the bottom. Far frames may be another shot: use them for who is around, not for who spoke. `--offsets=-2,0,2` picks other moments (note the `=`), `--no-text` leaves the subtitles out. An image costs about 60 subtitle lines: use it only when really unsure, at most ~**20 per film** (more if the user agrees), several indexes per call, and write what you learned into the glossary ("Decisions"). No video, or your tool refuses an image: decide from the text.
+One image per subtitle: a 3×2 grid at **-2s, -0.5s, 0 / +0.5s, +1.5s, +3s**, each labelled top-left, with the subtitle shown at that moment drawn at the bottom. `--offsets=-5,0,5,10,20,60` picks wider moments (note the `=`), `--no-text` leaves the subtitles out. Use audio/frames selectively when genuinely unsure (several indexes per call), and write what you learned into the glossary ("Decisions"). No video, or your tool refuses media: decide from the text.
 
 ## Translation style: film subtitles, not a transcript
 
@@ -81,7 +88,7 @@ A subtitle gives **the meaning, intent and tone** of a line, not every word: the
 - Polish idioms and interjections: *"It's raining cats and dogs"* → *"Leje jak z cebra"*, *"I'm on it"* → *"Już się robi"*. Avoid anglicisms like bare *"Wow."* (especially in period or adult dialogue) — use natural Polish by tone: *"O rany."*, *"No proszę."*, *"Nieźle."*, *"Niesamowite."*, *"O kurczę."*.
 - Wordplay that can't be kept: a Polish joke with the same function across all cues of the exchange (e.g. *"but"* / *"butt"* + *"No God but God"* → *"tylko"* / *"tyłki"* + *"Nie ma boga, tylko Bóg"*). Unknown cultural references: a general equivalent (*"a real Benedict Arnold"* → *"zdrajca"*).
 - Units: metric when the exact number doesn't matter (*"a mile away"* → *"kawał drogi stąd"*); keep numbers that matter for the plot or joke. Money keeps its currency, written the Polish way after the number: *"60 mld dolarów"*, *"pół miliarda dolarów"*, *"200 euro"*, never *"$60 mld"* or *"60 mld $"*.
-- **Titles of films, series, books, songs and shows:** a Polish title only when the glossary ("Titles and real-world references") or a check you made says it is the official Polish title; otherwise keep the original title. Never make up a Polish title or reuse the title of a related work; a known Polish title is used throughout (*"The Dropout"* → *"Zepsuta krew"*, the series' Polish title). Inner titles inside a quotation go in `»...«`. Add each title you settle to the glossary.
+- **Titles of films, series, books, songs and shows:** a Polish title only when the glossary ("Film" → `Polish title`, or "Titles and real-world references") or a check you made says it is the official Polish title; otherwise keep the original title. Never make up a Polish title, translate the film's own opening/closing title card literally when an official Polish release title exists, or reuse the title of a related work; a known Polish title is used throughout (*"The Dropout"* → *"Zepsuta krew"*, the series' Polish title). Inner titles inside a quotation go in `»...«`. Add each title you settle to the glossary.
 - **Technical and legal terms:** translate the thing, not the words (*"patient testing"* → *"badania krwi pacjentów"*, not *"badania na pacjentach"*, which means experimenting on patients). When unsure what a term means in the film's field, check it.
 - **Numbers and quantities:** never drop a number to fit the reading budget; use digits (*"45?"*) if words are too long.
 - **Swearing and crude slang — never bowdlerize:** natural Polish of the same strength and register, never stronger, but **never sanitize or euphemize** sexual slang or insults (*"got his first hard on"* → *"pierwszy raz mu stanął"*, not *"poczuł krew"*; *"best fucking head"* → *"najlepszy lód"*, not *"najlepsza zabawa"*; *"side-chick"* → *"kochanka na zastępstwie"*).
@@ -98,3 +105,4 @@ A subtitle gives **the meaning, intent and tone** of a line, not every word: the
 - Gender and formality follow the characters (glossary).
 - An empty source `text` stays empty.
 - **Merged source:** `{xx: ...}` lines are only a reference (gender, formality, number, idioms, who speaks to whom; `{sdh: ...}` names the speaker). For the `[en: BRAK NAPISÓW ...]` marker, translate the reference line. The output contains **only** the Polish subtitle: never the `{xx: ...}` lines or the marker.
+- **Unbracketed SDH & language labels** (common in French or non-English tracks): strip language labels (`En japonais :`, `En anglais :`) and speaker labels (`- Mari :\n- ...`) from spoken cues, keeping only the dialogue. Never translate standalone sound/action descriptions (e.g. `Mari écrit au tableau.`, `Un coup.`, `Les grillons chantent.`) unless the user asked to keep SDH — flag them in the glossary/notes or delete them in the review pass (during batch translation, keep the 1:1 cue count and mark or leave for review deletion only if needed, or check `reviewer.md`).

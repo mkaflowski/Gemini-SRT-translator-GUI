@@ -20,9 +20,11 @@ Subcommands (all print JSON on stdout, so an AI agent can read the result):
   apply <srt> --out-dir DIR -o OUT  build the translated SRT from DIR/out_001.json ... (timings from <srt>)
           [--stamp "# Translated by ... #"]
   frames <srt> <video> --index 12,40 --out-dir DIR
-          [--offsets=-5,0,5,10,20,60]  for unclear lines: frames around the subtitle (default 5 s before,
-          [--no-text]               the moment, 5 s after, then +10, +20 and +60 s) in ONE small image
-                                    per subtitle, with the subtitle shown at each moment drawn on its frame
+          [--offsets=-2,-0.5,0,0.5,1.5,3]  for unclear lines: frames around the subtitle (default -2 s to +3 s)
+          [--no-text]               in ONE small image per subtitle, with the subtitle shown drawn on its frame
+  audio <srt> <video> --index 12,40 --out-dir DIR
+          [--pad 2.0] [--track 0]   extract short mono MP3 clips around unclear subtitles so the model can hear
+                                    the speaker's voice (gender, phone/off-screen voices, speaker switches)
   stamp <srt> --model NAME          add "# Translated by NAME #" as the first subtitle (like the GUI;
                                     replaces an existing stamp instead of adding a second one)
   review-split <translated> <source> --out-dir DIR [--batch-size 150]
@@ -1087,6 +1089,38 @@ def cmd_frames(args):
     return 0 if all(r['status'] == 'ok' for r in results) else 2
 
 
+def cmd_audio(args):
+    """One short mono MP3 clip per subtitle (from start - pad to end + pad) so the model can
+    hear the speaker's voice (gender, off-screen/phone voices, speaker switches)."""
+    cues = parse_srt(read_text(args.srt))
+    os.makedirs(args.out_dir, exist_ok=True)
+    results = []
+    for raw in args.index.split(','):
+        raw = raw.strip()
+        if not raw:
+            continue
+        pos = int(raw) - 1
+        if not 0 <= pos < len(cues):
+            results.append({'index': raw, 'status': 'no such subtitle'})
+            continue
+        cue = cues[pos]
+        start = max(0.0, cue.start / 1000.0 - args.pad)
+        end = cue.end / 1000.0 + args.pad
+        dur = max(1.0, end - start)
+        target = os.path.join(args.out_dir, f'audio_{int(raw):04d}.mp3')
+        cmd = ['ffmpeg', '-y', '-v', 'error', '-ss', f'{start:.3f}', '-i', args.video,
+               '-t', f'{dur:.3f}', '-map', f'0:a:{args.track}', '-vn', '-ac', '1', '-b:a', '64k', target]
+        res = subprocess.run(cmd, capture_output=True, text=True, encoding='utf-8', errors='replace')
+        if res.returncode == 0 and os.path.exists(target):
+            results.append({'index': raw, 'status': 'ok', 'audio': os.path.abspath(target),
+                            'start': _fmt_seconds(start), 'end': _fmt_seconds(end),
+                            'duration_s': round(dur, 2), 'text': cue.text})
+        else:
+            results.append({'index': raw, 'status': 'failed', 'error': res.stderr.strip()[-300:]})
+    out({'pad_s': args.pad, 'track': args.track, 'clips': results})
+    return 0 if all(r['status'] == 'ok' for r in results) else 2
+
+
 def cmd_stamp(args):
     text = f"# Translated by {args.model.strip()} #"
     cues = add_stamp(parse_srt(read_text(args.srt)), text)
@@ -1556,12 +1590,20 @@ def main():
     p = sub.add_parser('frames'); p.add_argument('srt'); p.add_argument('video')
     p.add_argument('--index', required=True, help='subtitle numbers, e.g. 12,40')
     p.add_argument('--out-dir', required=True)
-    p.add_argument('--offsets', default='-5,0,5,10,20,60',
-                   help='seconds from the middle of the subtitle, one frame each (default -5,0,5,10,20,60; '
-                        'write it as --offsets=-5,0,5 because of the leading minus)')
+    p.add_argument('--offsets', default='-2,-0.5,0,0.5,1.5,3',
+                   help='seconds from the middle of the subtitle, one frame each (default -2,-0.5,0,0.5,1.5,3; '
+                        'write it as --offsets=-2,0,2 because of the leading minus)')
     p.add_argument('--height', type=int, default=240, help='height of each frame in px (default 240)')
     p.add_argument('--no-text', action='store_true', help='do not draw the subtitles on the frames')
     p.set_defaults(func=cmd_frames)
+
+    p = sub.add_parser('audio'); p.add_argument('srt'); p.add_argument('video')
+    p.add_argument('--index', required=True, help='subtitle numbers, e.g. 12,40')
+    p.add_argument('--out-dir', required=True)
+    p.add_argument('--pad', type=float, default=2.0,
+                   help='seconds of audio context before and after the subtitle (default 2.0)')
+    p.add_argument('--track', type=int, default=0, help='audio stream index 0:a:N (default 0)')
+    p.set_defaults(func=cmd_audio)
 
     p = sub.add_parser('stamp'); p.add_argument('srt'); p.add_argument('--model', required=True)
     p.set_defaults(func=cmd_stamp)

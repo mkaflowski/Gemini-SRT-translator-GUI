@@ -6,6 +6,7 @@
 ## Film
 
 - **Title:** <original title> (<year>), <film | series, season N>
+- **Polish title:** <official Polish distribution/festival title (Filmweb / TMDB PL), or "none found — keep original">
 - **Source:** <TMDB / IMDb / Wikipedia link>
 - **Screenplay / synopsis:** <URL and local path in `.translate_work/` if saved, or "none found">
 - **Confirmed by the user:** <yes | full auto, not asked>

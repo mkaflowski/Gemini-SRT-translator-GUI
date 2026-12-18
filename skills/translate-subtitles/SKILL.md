@@ -12,7 +12,7 @@ This skill does what the Gemini SRT Translator GUI does, but **you translate** (
 
 Scripts are in `scripts/` next to this file (Python 3.9+, no extra packages; `ffmpeg`/`ffprobe` only for subtitles embedded in the video). `$S` below is the absolute path to that folder. Run them with `python` (`python3` on Linux/macOS if needed). All `subs_tool.py` output is JSON.
 
-- `subs_tool.py`: scan, extract, clean, split, status, check, apply, stamp, frames, verify, review-split, review-apply
+- `subs_tool.py`: scan, extract, clean, split, status, check, apply, stamp, frames, audio, verify, review-split, review-apply
 - `srt_merge.py`: merge two subtitle files into one bilingual source (same module as the GUI)
 - `srt_fix.py`: "Fix subs": line breaks, display times, dialogue dashes, joining sentence pieces, Polish typography (same module as the GUI)
 
@@ -76,7 +76,7 @@ Ask which file to translate from. **Default: the merged file**, otherwise `en`. 
 
 **The glossary** `<folder>/.translate_work/glossary.md` (one per folder / season) holds everything known about the film: later sessions and subagents read it instead of searching again. If it already has a filled "Film" section (resuming, the next episode of a season), read it and skip the search; for a new episode only add its line.
 
-Otherwise, from the file name get the title, year and whether it is a series (`S01E02`, `1x02`). Search TMDB / IMDb / Wikipedia for the plot, the main characters and **their gender**, who uses formal or informal address with whom, the setting and era. Show title, year and 2–4 sentences and ask **whether it is the right film**; if not, ask for a correction and search again. Read `transcription.txt` in the folder too, if there is one.
+Otherwise, from the file name get the title, year and whether it is a series (`S01E02`, `1x02`). Search TMDB / IMDb / Wikipedia **and Polish sources (Filmweb / TMDB PL / distributor)** for the **official Polish release title of the film/series itself**, the plot, the main characters and **their gender**, who uses formal or informal address with whom, the setting and era. Show title (with the official Polish title if found), year and 2–4 sentences and ask **whether it is the right film**; if not, ask for a correction and search again. Read `transcription.txt` in the folder too, if there is one.
 
 **Screenplay & detailed plot summary:** Once the film is confirmed, also search the web for an available **screenplay** (e.g. studio FYC / guilds PDF, IMSDb, ScriptSlug) or, if none exists, a **detailed plot summary / synopsis** (Wikipedia full plot, IMDb synopsis, episode recap). If found (or supplied by the user), save it in `<folder>/.translate_work/` (`screenplay.pdf` / `screenplay.txt` or `synopsis.md`) and record it in `glossary.md`. Use it to fill in character names, genders, `ty`/`pan` relationships, scene context and terminology up front, and pass its path to translator and reviewer subagents so they can resolve ambiguous speakers or lines without guessing.
 
