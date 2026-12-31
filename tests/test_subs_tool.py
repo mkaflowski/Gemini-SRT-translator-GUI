@@ -616,3 +616,49 @@ def test_review_apply_needs_a_verdict_for_every_review_batch(work):
     assert run("review-apply", str(pl), str(fixes))[0] == 2
     rc, res = run("review-apply", str(pl), str(fixes), "--partial")
     assert rc == 0 and res["applied"] == 1 and len(res["review"]["not_reviewed"]) == 2
+
+
+def test_plan_marks_reach_the_review_and_the_style_pass(work):
+    src, w = work
+    run("split", str(src), "--out-dir", str(w), "--batch-size", "10", "--fixed")
+    _translate_batches(w)
+    plan = [{"from": "4", "to": "5", "kind": "joke", "goal": "same word twice"}]
+    (w / "plan_001.json").write_text(json.dumps(plan), encoding="utf-8")
+    rc, res = run("check", "--out-dir", str(w))
+    assert rc == 0 and not any("plan_problems" in e for e in res["report"])
+
+    pl = src.parent / "Film.pl.srt"
+    assert run("apply", str(src), "--out-dir", str(w), "-o", str(pl))[0] == 0
+    # the stamp moves every subtitle index by one: marks follow the source cue, not the number
+    assert run("stamp", str(pl), "--model", "Test")[0] == 0
+    rc, res = run("review-split", str(pl), str(src), "--out-dir", str(w))
+    assert rc == 0 and res["marks"] == 1 and res["style_passages"] == 1
+    items = json.loads((w / "review_001.json").read_text(encoding="utf-8"))
+    assert [i["index"] for i in items if "marks" in i] == ["5", "6"]
+    passage = json.loads((w / "style.json").read_text(encoding="utf-8"))[0]
+    assert passage["goal"] == "same word twice"
+    assert [p["index"] for p in passage["polish"] if not p.get("context")] == ["5", "6"]
+    assert passage["original"]["5"] == "Line number 4."
+
+
+def test_check_reports_a_bad_plan(work):
+    src, w = work
+    run("split", str(src), "--out-dir", str(w), "--batch-size", "10", "--fixed")
+    _translate_batches(w)
+    plan = [{"from": "9", "to": "40", "kind": "joke", "goal": "x"}, {"from": "2", "to": "2", "kind": "fun"}]
+    (w / "plan_001.json").write_text(json.dumps(plan), encoding="utf-8")
+    rc, res = run("check", "--out-dir", str(w), "--batch", "1")
+    problems = next(e["plan_problems"] for e in res["report"] if "plan_problems" in e)
+    assert rc == 0 and len(problems) == 3  # range, kind, goal
+
+
+def test_review_apply_later_file_wins(work):
+    src, w = work
+    w.mkdir()
+    first, style = w / "fixes.json", w / "fixes_style.json"
+    first.write_text(json.dumps([{"index": "2", "text": "Review."}, {"index": "3", "delete": True}]), encoding="utf-8")
+    style.write_text(json.dumps([{"index": "2", "text": "Style."}, {"index": "3", "text": "Kept."}]), encoding="utf-8")
+    rc, res = run("review-apply", str(src), str(first), str(style))
+    assert rc in (0, None) and res["applied"] == 2 and res["deleted"] == 0
+    text = src.read_text(encoding="utf-8")
+    assert "Style." in text and "Kept." in text and "Review." not in text

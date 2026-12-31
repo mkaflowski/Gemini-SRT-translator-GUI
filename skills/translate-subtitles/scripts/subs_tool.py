@@ -28,9 +28,11 @@ Subcommands (all print JSON on stdout, so an AI agent can read the result):
   stamp <srt> --model NAME          add "# Translated by NAME #" as the first subtitle (like the GUI;
                                     replaces an existing stamp instead of adding a second one)
   review-split <translated> <source> --out-dir DIR [--batch-size 150]
-                                    pair translation with source by time, for the review
+                                    pair translation with source by time, for the review; marks from
+                                    plan_NNN.json are attached and their passages go to style.json
   review-apply <translated> <fixes.json> [more fixes files] [--force] [--partial]
                                     apply corrected lines [{"index": "12", "text": "..."}], re-wrapped;
+                                    the same index in two files: the later file wins;
                                     refuses when the file changed after review-split, or when a review
                                     batch has no verdict file reviewed_NNN.json
                                     ({"first": "1", "last": "150", "defects": 3}; --partial skips that)
@@ -764,6 +766,57 @@ def check_items(source, translated, max_len=42):
     return problems
 
 
+# plan_NNN.json: the translator's notes on the places where the effect matters more than
+# the words, handed on to the review ("marks") and to the style pass (style.json)
+MARK_KINDS = ('joke', 'wordplay', 'speech', 'poetry', 'callback', 'unsure')
+MAX_MARKED_SHARE = 0.4  # of the cues of a batch (a comic scene can reach a third); above it marks mean nothing
+
+
+def plan_problems(plan, indexes):
+    """What is wrong with one plan_NNN.json. `indexes`: the cue indexes of its batch."""
+    if not isinstance(plan, list):
+        return ['the plan must be a JSON list of {"from", "to", "kind", "goal"} (empty when nothing stands out)']
+    pos = {str(i).strip(): n for n, i in enumerate(indexes)}
+    problems, marked = [], set()
+    for n, mark in enumerate(plan, 1):
+        if not isinstance(mark, dict):
+            problems.append(f'mark {n}: not an object')
+            continue
+        first, last = str(mark.get('from', '')).strip(), str(mark.get('to', mark.get('from', ''))).strip()
+        if first not in pos or last not in pos or pos[first] > pos[last]:
+            problems.append(f'mark {n}: "from"/"to" ({first}-{last}) are not a range of this batch')
+        elif mark.get('kind') != 'unsure':
+            marked.update(range(pos[first], pos[last] + 1))
+        if mark.get('kind') not in MARK_KINDS:
+            problems.append(f'mark {n}: "kind" must be one of {", ".join(MARK_KINDS)}')
+        if not str(mark.get('goal') or '').strip():
+            problems.append(f'mark {n}: no "goal" (say what has to work in Polish)')
+    if pos and len(marked) > max(10, len(pos) * MAX_MARKED_SHARE):
+        problems.append(f'{len(marked)} of {len(pos)} cues marked: keep only the places where the effect '
+                        f'would be lost without a note')
+    return problems
+
+
+def load_marks(out_dir):
+    """Usable marks of all plan_NNN.json files: [{'from': int, 'to': int, 'kind', 'goal'}]."""
+    marks = []
+    for path in sorted(glob.glob(os.path.join(glob.escape(out_dir), 'plan_*.json'))):
+        try:
+            plan = _load_json(path)
+        except (OSError, ValueError):
+            continue
+        for mark in plan if isinstance(plan, list) else []:
+            try:
+                first = int(str(mark['from']).strip())
+                last = int(str(mark.get('to', first)).strip())
+            except (AttributeError, KeyError, TypeError, ValueError):
+                continue
+            goal = str(mark.get('goal') or '').strip()
+            if mark.get('kind') in MARK_KINDS and goal and first <= last:
+                marks.append({'from': first, 'to': last, 'kind': mark['kind'], 'goal': goal})
+    return marks
+
+
 def _batch_number(name):
     m = re.search(r'(\d+)', name or '')
     return int(m.group(1)) if m else None
@@ -800,6 +853,14 @@ def cmd_check(args):
                 entry['items'] = issues
             if out_items and not any(isinstance(i, dict) and 'src' in i for i in out_items):
                 entry['warnings'] = ['no "src" anchors: an exact shift check is not possible for this batch']
+            plan_path = os.path.join(args.out_dir, info['output'].replace('out_', 'plan_', 1))
+            if os.path.exists(plan_path):
+                try:
+                    found = plan_problems(_load_json(plan_path), [i['index'] for i in src_items])
+                except ValueError as e:
+                    found = [f'invalid JSON: {e}']
+                if found:
+                    entry['plan_problems'] = found
             suspects = shift_suspects(src_items, out_items)
             if suspects:
                 entry['shift_suspects'] = [
@@ -1201,9 +1262,13 @@ def _auto_find_or_extract_sdh(translated_path, source_path, out_dir, explicit_sd
 
 def cmd_review_split(args):
     translated = parse_srt(read_text(args.translated))
-    original = sorted(parse_srt(read_text(args.source)), key=lambda c: (c.start, c.end))
+    source_cues = parse_srt(read_text(args.source))
+    number = {id(c): n for n, c in enumerate(source_cues, 1)}  # the index used in the batches and plans
+    original = sorted(source_cues, key=lambda c: (c.start, c.end))
     import bisect
     starts = [c.start for c in original]
+    marks = load_marks(args.out_dir)
+    marked_pairs = [[] for _ in marks]  # positions in `pairs`, per mark
 
     sdh_path = None
     sdh_cues, sdh_starts = [], []
@@ -1243,6 +1308,11 @@ def cmd_review_split(args):
         cps = char_count(cue.lines) / max(cue.end - cue.start, 1) * 1000
         if cps > CPS:
             pair['cps'] = round(cps, 1)  # faster than a viewer reads: a candidate for condensing
+        numbers = [number[id(c)] for c in matched]
+        for mark, positions in zip(marks, marked_pairs):
+            if any(mark['from'] <= k <= mark['to'] for k in numbers):
+                positions.append(len(pairs))
+                pair.setdefault('marks', []).append({'kind': mark['kind'], 'goal': mark['goal']})
         pairs.append(pair)
 
     repeats = _find_distant_repeats([p['original'] for p in pairs])
@@ -1262,6 +1332,9 @@ def cmd_review_split(args):
         with open(path, 'w', encoding='utf-8') as fh:
             json.dump(pairs[start:start + args.batch_size], fh, ensure_ascii=False, indent=1)
         files.append(os.path.basename(path))
+    passages = _style_passages(translated, pairs, marks, marked_pairs)
+    with open(os.path.join(args.out_dir, 'style.json'), 'w', encoding='utf-8') as fh:
+        json.dump(passages, fh, ensure_ascii=False, indent=1)
     with open(os.path.join(args.out_dir, REVIEW_META), 'w', encoding='utf-8') as fh:
         json.dump({'translated': os.path.abspath(args.translated),
                    'sha256': _file_hash(args.translated), 'batches': files}, fh)
@@ -1269,7 +1342,33 @@ def cmd_review_split(args):
          'batches': files, 'merged_source': parse_merged_name(args.source),
          'sdh_source': os.path.basename(sdh_path) if sdh_path else None,
          'sdh_attached': sdh_attached,
-         'repeated_cues': len(repeats)})
+         'repeated_cues': len(repeats),
+         'marks': len(marks), 'style_passages': len(passages)})
+
+
+STYLE_CONTEXT = 3  # unmarked cues shown before and after a marked passage
+
+
+def _style_passages(translated, pairs, marks, marked_pairs):
+    """The marked passages for the style pass: first the Polish alone, the source after it,
+    so the text is judged as Polish before the English can lean on it."""
+    passages = []
+    for mark, positions in zip(marks, marked_pairs):
+        if not positions:
+            continue
+        lo, hi = positions[0], positions[-1]
+        shown = range(max(0, lo - STYLE_CONTEXT), min(len(pairs), hi + STYLE_CONTEXT + 1))
+        polish = []
+        for k in shown:
+            item = {'index': pairs[k]['index'], 'translation': pairs[k]['translation']}
+            if lo <= k <= hi:
+                item['max_chars'] = char_budget(translated, int(pairs[k]['index']) - 1)
+            else:
+                item['context'] = True
+            polish.append(item)
+        passages.append({'kind': mark['kind'], 'goal': mark['goal'], 'polish': polish,
+                         'original': {pairs[k]['index']: pairs[k]['original'] for k in shown}})
+    return passages
 
 
 def _combine_overlapping_originals_for_review(matched, cue, sdh_cues, sdh_starts):
@@ -1509,6 +1608,8 @@ def cmd_review_apply(args):
             out({'error': 'a fixes file must be a JSON list of {"index", "text"} items', 'file': path})
             return 2
         fixes.extend(f for f in loaded if isinstance(f, dict))
+    # the same cue in two files: the last one wins (fixes_style.json comes after the review's fixes)
+    fixes = list({str(f.get('index', '')).strip(): f for f in fixes}.values())
     applied = []
     deleted = set()
     for fix in fixes:

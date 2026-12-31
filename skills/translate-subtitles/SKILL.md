@@ -109,9 +109,10 @@ Also skim the source for **titles and real-world references** (other films, seri
 3. **Translate.** First read **`references/translator.md`** (next to this file) in full: the batch format, the `out_NNN.json` contract, the translation style, the format rules and how to look at the video for unclear lines. Then, for each `batch_NNN.json` **in order**:
 
    1. read the glossary,
-   2. translate and save `out_NNN.json` (one item per source cue, each with its `src` anchor),
-   3. run `python "$S/subs_tool.py" check --out-dir "$W" --batch N` and fix until clean,
-   4. update the glossary and report progress ("batch 3/7 done").
+   2. read the whole batch as a scene and save `plan_NNN.json` (the few jokes, wordplay, speeches, verse, callbacks and unsure places, each with what has to work in Polish),
+   3. translate and save `out_NNN.json` (one item per source cue, each with its `src` anchor),
+   4. run `python "$S/subs_tool.py" check --out-dir "$W" --batch N` and fix until clean (`plan_problems` too),
+   5. update the glossary and report progress ("batch 3/7 done").
 
    **Subagents** (to save your context on a long film or a season): give a subagent the absolute path of `references/translator.md`, `$S`, `$W`, the glossary, `<source.srt>`, the video, the batch numbers (2–3 consecutive batches each) and any wish of the user about style ("faithful"). **One subagent at a time, in order**: every batch builds on the previous one and on the glossary, so parallel translators drift apart in names, gender and `ty`/`pan`. When it returns, run `status` yourself and read what it added to the glossary before starting the next one.
 
@@ -173,13 +174,17 @@ First read **`references/reviewer.md`** (next to this file) in full: the `review
 
 **Subagents** (to save your context): reviewer subagents may run **in parallel**, **at most 1–2 batches each** (never 3+: in longer stretches reviewers miss subtle calques). Give each the absolute path of `references/reviewer.md`, `$S`, `$W`, the glossary, `<output.srt>`, the video and its batch numbers. Each writes `$W/fixes_NNN.json` and `$W/reviewed_NNN.json` and reports its defects per category and anything concerning other batches. A subagent sees only its own stretch, so the **whole-film** check stays with you: from their reports and the glossary, make sure names, terms, `ty`/`pan` and recurring lines (`repeated_at`) are the same from the first batch to the last, and add those corrections to `$W/fixes.json`.
 
+**Style pass** (always, unless the user asked for a faithful translation). `review-split` also writes `$W/style.json`: the passages the translator marked. When the defects are written down, do the "Style pass" of `references/reviewer.md` **yourself, as a separate reading**, and write `$W/fixes_style.json`. For a comedy or a dialogue-driven film do it on the whole film, not only on the marked passages.
+
 **Scores.** Before applying, score **fidelity**, **Polish naturalness** and **overall** from 1 to 10; after applying, score again. Show both in a short table, then the main meaning errors (before → after, why) and the main unnatural phrasings.
 
 Show the user a short list of the corrections (category, before → after), then apply all the fixes files in one call:
 
 ```
-python "$S/subs_tool.py" review-apply "<output.srt>" "$W/fixes.json" "$W/fixes_001.json" "$W/fixes_002.json"
+python "$S/subs_tool.py" review-apply "<output.srt>" "$W/fixes.json" "$W/fixes_001.json" "$W/fixes_002.json" "$W/fixes_style.json"
 ```
+
+`fixes_style.json` goes last: when two files correct the same cue, the later one wins.
 
 `review-apply` reruns Fix subs (text lengths changed) and `verify`, and reports `review` (batches reviewed, defects reported). Don't edit the file by hand afterwards. It refuses when:
 
